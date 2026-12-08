@@ -1,16 +1,29 @@
 {
-  "id": "coolcode-tool-template",
-  "title": "CoolCode Tool Starter",
-  "description": "A browser-only example that trims lines and removes exact duplicates.",
-  "category": "security",
-  "tags": ["text", "lines", "duplicates"],
-  "icon": "scan-search",
-  "url": "/coolcode-tool-template/",
-  "source": "https://github.com/jsdyer/coolcode-tool-template",
+  "id": "foodlicence",
+  "title": "Food Licence",
+  "description": "Search the federal food licence register by legal name or number. Check Nova Scotia premises separately, or search an official federal CSV on your device.",
+  "category": "disclosures",
+  "tags": [
+    "CFIA",
+    "food",
+    "licence",
+    "permit",
+    "establishment",
+    "restaurant",
+    "federal",
+    "Canada",
+    "Nova",
+    "Scotia",
+    "inspection",
+    "register"
+  ],
+  "icon": "file-check-2",
+  "url": "/foodlicence/",
+  "source": "https://github.com/jsdyer/foodlicence",
   "hosting": "project",
   "access": "browser",
   "data_info": {
-    "mode": "local",
-    "detail": "The browser reads the text you paste and compares its lines."
+    "mode": "mixed",
+    "detail": "Federal searches open CFIA. The optional CSV stays local. Nova Scotia permit rows come from the provincial open data file checked weekly."
   }
 }

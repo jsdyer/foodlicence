@@ -1,40 +1,118 @@
-import { cleanLines } from './model.mjs';
-const input = document.querySelector('#input');
-const output = document.querySelector('#output');
-const status = document.querySelector('#status');
-const copy = document.querySelector('#copy');
-function update() {
-  const result = cleanLines(input.value);
-  output.value = result.text;
-  status.textContent = result.count
-    ? `${result.count} unique ${result.count === 1 ? 'line' : 'lines'}. ${result.removed} ${result.removed === 1 ? 'duplicate' : 'duplicates'} removed.`
-    : 'Paste one item per line or restore the example.';
-  copy.disabled = result.count === 0;
-}
-input.addEventListener('input', update);
-document.querySelector('#sample').addEventListener('click', () => {
-  input.value = input.defaultValue;
-  update();
-});
-document.querySelector('#clear').addEventListener('click', () => {
-  input.value = '';
-  update();
-  input.focus();
-});
-if (navigator.clipboard && window.isSecureContext) {
-  copy.hidden = false;
-  copy.disabled = true;
-  copy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(output.value);
-      status.textContent = 'Result copied.';
-    } catch {
-      output.focus();
-      output.select();
-      status.textContent = 'Copy was unavailable. The result is selected so you can copy it manually.';
+import { csv, filter } from "./model.mjs";
+import { $, el, link, read, count } from "./ui.mjs";
+const official =
+  "https://apps.inspection.canada.ca/webapps/foodlicenceregistry/en?";
+let local = [],
+  limit = 12,
+  seq = 0;
+function imported() {
+  const matches = filter(local, $("federal").value);
+  $("local").replaceChildren();
+  $("fileStatus").textContent = local.length
+    ? count(matches.length) +
+      " matches in " +
+      count(local.length) +
+      " imported rows. Check the date of your file."
+    : "No file loaded.";
+  for (const [n, name, address, alias, sites] of matches.slice(0, limit)) {
+    const a = el("article");
+    a.append(el("span", n, "tag"), el("h3", name), el("p", address));
+    if (alias) a.append(el("p", "Also listed as " + alias));
+    if (sites) {
+      const d = el("details");
+      d.append(el("summary", "Included establishments"), el("p", sites));
+      a.append(d);
     }
-  });
+    a.append(
+      link(
+        "Send this number to CFIA to recheck ↗",
+        official +
+          new URLSearchParams({ LicenceNumber: n, btnSubmit: "Submit" }) +
+          "#table-heading",
+      ),
+    );
+    $("local").append(a);
+  }
+  $("next").hidden = matches.length <= limit;
 }
-if (input.value) update();
-// Namespace future preference storage as coolcode:<tool-id>:<key>.
-// Do not persist pasted text or uploads by default.
+$("file").onchange = async () => {
+  const ticket = ++seq,
+    f = $("file").files[0];
+  local = [];
+  limit = 12;
+  imported();
+  if (!f) return;
+  try {
+    if (f.size > 40000000)
+      throw Error(
+        "File is too large to open in this tab. Use the official search above.",
+      );
+    const text = await f.text();
+    if (ticket !== seq) return;
+    local = csv(text);
+    imported();
+  } catch (e) {
+    $("fileStatus").textContent = e.message;
+  }
+};
+$("forget").onclick = () => {
+  seq++;
+  local = [];
+  $("file").value = $("federal").value = "";
+  imported();
+};
+$("next").onclick = () => {
+  limit += 12;
+  imported();
+};
+$("federal").oninput = () => {
+  limit = 12;
+  imported();
+};
+try {
+  const [rows, s] = await Promise.all(
+    ["./data/premises.json", "./data/status.json"].map(read),
+  );
+  $("date").textContent =
+    "Provincial data updated " +
+    s.updated +
+    " · file checked " +
+    (s.checked_at || "offline sample") +
+    ". Status labels describe that edition. Confirm current details with the province.";
+  for (const t of [...new Set(rows.map((r) => r[1]).filter(Boolean))].sort())
+    $("type").add(new Option(t, t));
+  let n = 12;
+  function draw() {
+    const hits = filter(rows, $("q").value, $("type").value);
+    $("status").textContent =
+      count(hits.length) +
+      " matching permit rows out of " +
+      count(rows.length) +
+      ". A facility can have multiple permits.";
+    $("results").replaceChildren();
+    for (const [name, type, state, address, town] of hits.slice(0, n)) {
+      const a = el("article");
+      a.append(
+        el("span", state || "Status unavailable", "tag"),
+        el("h3", name),
+        el("p", type),
+        el("p", [address, town].filter(Boolean).join(", ")),
+        link("Provincial source file", s.source),
+      );
+      $("results").append(a);
+    }
+    $("more").hidden = hits.length <= n;
+  }
+  $("more").onclick = () => {
+    n += 12;
+    draw();
+  };
+  $("q").oninput = $("type").onchange = () => {
+    n = 12;
+    draw();
+  };
+  draw();
+} catch {
+  $("status").textContent =
+    "The provincial copy is unavailable. Use the source below. Federal searches still work.";
+}

@@ -17,3 +17,5 @@ Edit the controls and examples in web/index.html and the matching rules in web/m
 The federal form passes the entered fields to the [CFIA registry](https://apps.inspection.canada.ca/webapps/foodlicenceregistry/en). A visitor can choose its English entire-list CSV locally. No federal directory copy is published here. The optional recheck link sends just that licence number to CFIA. Update the column names in web/model.mjs if the export changes.
 
 The Nova Scotia [permit file](https://data.novascotia.ca/d/2shh-dv8p) is adapted under the Nova Scotia Open Government Licence. The data date comes from the publisher's row timestamp. A successful weekly download can still contain older details.
+
+The Nova Scotia collector reads the public Socrata resource CSV and checks it against an independent count. Repeated permit rows are retained. A partial download, changed edition, missing column or count outside 2,000–50,000 stops publication. Use `--seed DIRECTORY` with `nsmeta` (metadata JSON), `nscount` (count JSON) and `nsfood` (CSV) for offline checks.

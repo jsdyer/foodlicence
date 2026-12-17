@@ -13,15 +13,30 @@ export function csv(text) {
   const records = [];
   let row = [],
     v = "",
-    quoted = false;
+    quoted = false,
+    literal = false;
+  const invalid = () => {
+    throw Error(
+      "Choose the English CFIA entire listing CSV with its original headings.",
+    );
+  };
   text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   for (let i = 0; i <= text.length; i++) {
     const c = text[i] ?? "\n";
     if (c === '"') {
-      if (quoted && text[i + 1] === '"') {
+      const next = text[i + 1] ?? "\n";
+      if (!quoted) {
+        if (v.trim()) invalid();
+        quoted = true;
+      } else if (!literal && next === '"') {
         v += '"';
         i++;
-      } else quoted = !quoted;
+      } else if (literal || (next !== "," && next !== "\n")) {
+        // The CFIA export also wraps nicknames in single pairs of raw
+        // quotation marks. A closing nickname quote may touch the field end.
+        v += '"';
+        literal = !literal;
+      } else quoted = false;
     } else if (!quoted && (c === "," || c === "\n")) {
       row.push(v.trim());
       v = "";
@@ -32,21 +47,19 @@ export function csv(text) {
     } else v += c;
   }
   const head = records.shift() || [],
+    headings = head.map(fold),
     cols = [
       "food licence number",
       "legal name",
       "address",
       "also doing business as",
       "included establishments",
-    ].map((k) => head.findIndex((x) => fold(x) === k));
+    ].map((k) => headings.indexOf(k) === headings.lastIndexOf(k) ? headings.indexOf(k) : -1);
   if (
     quoted ||
     cols.includes(-1) ||
     !records.length ||
-    records.some((r) => r.length !== head.length)
-  )
-    throw Error(
-      "Choose the English CFIA entire listing CSV with its original headings.",
-    );
+    records.some((r) => r.length !== head.length || !r[cols[0]] || !r[cols[1]])
+  ) invalid();
   return records.map((r) => cols.map((i) => r[i]));
 }
